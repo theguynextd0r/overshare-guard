@@ -48,16 +48,16 @@ class Guard:
 
     # -- scan
     def _inspect(self, item):
-        """Returns (hits, inspected). Only called for files that are exposed."""
+        """Returns the text, or None if it could not be read. Only called for files that are exposed."""
         if rules.extension(item["name"]) not in rules.TEXT_EXT or (item.get("size") or 0) > rules.MAX_READ:
-            return [], False
+            return None
         try:
             raw = self.box.content(item["id"], rules.MAX_READ + 1)
             if len(raw) > rules.MAX_READ:
-                return [], False
-            return rules.check_text(raw.decode("utf-8-sig")), True
+                return None
+            return raw.decode("utf-8-sig")
         except (BoxError, UnicodeDecodeError):
-            return [], False
+            return None
 
     def scan(self):
         with self.lock:
@@ -95,10 +95,8 @@ class Guard:
                         files += 1
                     if not exposures:
                         continue
-                    hits, inspected = rules.check_name(item["name"]), False
-                    if kind == "file":
-                        more, inspected = self._inspect(item)
-                        hits += more
+                    text = self._inspect(item) if kind == "file" else None
+                    hits, inspected = rules.assess(item["name"], text), text is not None
                     level = rules.verdict(exposures, hits, inspected, kind)
                     if level != "clear":
                         findings.append({"key": f"{kind}-{item['id']}", "kind": kind, "id": str(item["id"]),

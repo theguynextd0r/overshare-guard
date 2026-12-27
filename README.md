@@ -55,17 +55,20 @@ If something cannot be read, it is flagged for you to look at. The agent never c
 
 ## Numbers
 
-**Benchmark: 58 labelled, made-up files.** Run it yourself with `python3 benchmark/run.py`.
+**Benchmark: 118 labelled, made-up files.** Run it yourself with `python3 benchmark/run.py`.
 
-| | Files | Result |
-|---|---|---|
-| Sensitive and shared | 35 | 26 flagged as risky, 1 sent to a person to check, **8 missed** |
-| Harmless and shared | 17 | 10 left alone, 2 sent to a person to check, **5 false alarms** |
-| Not shared by link | 6 | 6 left alone |
+I ran 58 files, improved the rules using the mistakes, and locked the rules. Then I wrote 60 new, harder files and ran both versions on them. **The two "fresh" rows are the fair comparison.**
 
-This is the first run, with labels written beforehand and no rules changed afterwards. The misses include a password written in a normal sentence, a customer list and a file name in Spanish. The false alarms are file names such as `password-policy.txt` and `river-bank-walk.txt`. I wrote both the rules and the test files, so treat this as a guide, not an independent score.
+| | Risky files flagged | Sent to a person | Missed | False alarms |
+|---|---|---|---|---|
+| First 58 files, first rules | 26 of 35 | 1 | 8 | 5 of 23 |
+| First 58 files, improved rules (tuned on these, so not a fair score) | 34 of 35 | 1 | 0 | 0 of 23 |
+| **Fresh 60 files, first rules** | **9 of 35** | 4 | 22 | 7 of 25 |
+| **Fresh 60 files, improved rules** | **17 of 35** | 4 | 14 | 6 of 25 |
 
-**Real Box account: 3 fake test files.** Measured on December 27, 2026.
+The improved rules flag almost twice as many risky files on fresh data, but they still miss 14 of 35. The misses are mostly private things written in ordinary words: a crypto wallet phrase, a doctor's note, a guest list with addresses. No rule was changed after the fresh run. I wrote both the rules and the files, so treat this as a guide, not an independent score.
+
+**Real Box account: 3 fake test files.** Measured on December 27, 2026, with the first version of the rules.
 
 | Files scanned | Flagged | Fixed after confirmation | False alarms | Scan time |
 |---|---|---|---|---|
@@ -77,8 +80,8 @@ One other scan failed because the Box gateway returned an error (HTTP 500). The 
 
 | Claim | How to check it |
 |---|---|
-| Benchmark numbers | `python3 benchmark/run.py` (add `--all` to see every file) |
-| All 20 tests pass | `python3 -m unittest discover tests` |
+| Benchmark numbers | `python3 benchmark/run.py` (add `--all` to see every fresh file). The files are in [`benchmark/`](benchmark) |
+| All 22 tests pass | `python3 -m unittest discover tests` |
 | The code has no Box key and only sends read requests | [`guard/box.py`](guard/box.py), and the `ReadOnly` test |
 | Claude never gets file contents | `_ask_claude` in [`guard/explain.py`](guard/explain.py) |
 | Claude cannot change a result or call a file safe | `Explain` tests |
@@ -111,7 +114,7 @@ For Claude's explanations, run `claude auth login` inside the Sprite. Your Claud
 - The connector itself has read and upload access to the whole Box account. Read-only is a choice in this code, not a limit on the key.
 - It checks shared links, not people invited to folders.
 - Company-wide links were tested with simulated data only.
-- The rules are simple patterns, mostly in English. They miss things and flag some harmless files, as the benchmark shows.
+- The rules are simple patterns, mostly in English. On fresh test files they missed 14 of 35 risky ones, so a clean scan does not mean nothing is wrong.
 - File names of flagged items are sent to Claude to write the explanations.
 
 ## Inspiration
@@ -122,11 +125,11 @@ Sharing a file with a link takes two seconds. Remembering to close it months lat
 
 - **A limit can be a feature.** The Box connector does not allow sharing changes, so my plan for one-click fixes was out. Having the person close the link, then checking with Box, turned out to be easier to trust.
 - **Failing honestly matters.** Box returned an error while I was preparing the demo. "Not checked" was the right answer, and "nothing found" would have been a lie.
-- **Three files prove nothing.** My small real test was perfect. The benchmark then found 8 misses and 5 false alarms.
+- **A perfect score can mean nothing.** After I fixed the rules, they caught everything in my first test set. On fresh files they still missed 14 of 35.
 
 ## What's next
 
-- Fix what the benchmark found: passwords inside sentences, customer lists, more languages and fewer false alarms from file names. Then test on new files.
+- Let Claude suggest extra files for a person to check, to catch private things written in ordinary words. It would only be able to add files to look at, never remove a finding. File contents would only be sent to it if you agree.
 - Read PDFs, images and Office files.
 - Check people invited to folders, not only links.
 - Close links after confirmation, if the connector allows it one day.

@@ -26,11 +26,24 @@ class Rules(unittest.TestCase):
             self.assertFalse(rules.check_name(n), n)
 
     def test_text(self):
-        for t in ["password: hunter2", "Card 4111 1111 1111 1111", "GB82 WEST 1234 5698 7654 32", "NIN: 12345678901",
+        for t in ["password: hunter2", "Card 4111 1111 1111 1111", "GB82 WEST 1234 5698 7654 32", "NIN: 12345678901", '{"password": "hunter2"}',
+                  "The password is Winter2026", "pw: hunter2", "contraseña: hola", "user,password\nada,x", "name,email\nada,a@b.c",
+                  "postgres://admin:pw1@db/app", "Ada moves to 72,000 a year", "Diagnosis: x",
                   "-----BEGIN RSA PRIVATE KEY-----", "AKIA" + "A" * 16, "Passport no: X0000000"]:
             self.assertTrue(rules.check_text(t), t)
-        for t in ["order 4111 1111 1111 1112", "GB00 WEST 1234 5698 7654 32", "forgot your password?", "0000 0000 0000 0000", "call 08030000000"]:
+        for t in ["order 4111 1111 1111 1112", "GB00 WEST 1234 5698 7654 32", "forgot your password?", "0000 0000 0000 0000", "call 08030000000",
+                  "The password is required", "Password: required", "https://example.com:8080/a", "About 30,000 a year visit", "name,email"]:
             self.assertFalse(rules.check_text(t), t)
+
+    def test_about_a_topic(self):
+        self.assertEqual(rules.assess("password-policy.txt", "Use 14 characters."), [])
+        self.assertTrue(rules.assess("password-policy.txt", "password: hunter2"))
+        self.assertTrue(rules.assess("password-policy.pdf", None))  # not read, so not trusted
+
+    def test_weak_name_asks_a_person(self):
+        way_in = [{"access": "open", "password": False}]
+        self.assertEqual(rules.verdict(way_in, rules.assess("river-bank-walk.txt", "A path."), True), "review")
+        self.assertEqual(rules.verdict(way_in, rules.assess("bank-details.txt", "Sort code"), True), "high")
 
     def test_secret_is_never_kept(self):
         self.assertNotIn("hunter2", json.dumps(rules.check_text("x\npassword: hunter2")))
