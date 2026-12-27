@@ -2,9 +2,18 @@
 
 A personal agent that finds Box files shared with too many people, explains the risk in plain English, and checks with Box that the link is really closed after you close it.
 
-Built for Fly.io Hack-mas 2026. It runs on a [Fly.io Sprite](https://fly.io/sprites) and uses the Box connector.
+**[Watch the 1-minute demo](https://x.com/theguynextd0r/status/2137136973215072541)** | **[Try it live](https://http--swift-red-phoenix--default--theguy-nextdoor.sprites.app)** (made-up files, click anything)
+
+Built for Fly.io Hack-mas 2026, on a [Fly.io Sprite](https://fly.io/sprites) with the **Box connector**, and entered for the Box partner prize.
 
 ![The Naughty List flagging made-up demo files](docs/naughty-list.png)
+
+## Why this matters
+
+- **Box, 2019:** researchers found [more than 90 companies](https://techcrunch.com/2019/03/11/data-leak-box-accounts/) exposing data because staff had shared files with public links. The files included [passport photos and bank account numbers](https://www.engadget.com/2019-03-11-box-enterprise-accounts-are-not-as-secure-as-they-should-be.html). This came from how people shared, not from a break-in at Box.
+- **Google Drive, 2017 to 2023:** one "anyone with the link" setting left files about [935,779 people](https://www.bleepingcomputer.com/news/security/android-game-devs-google-drive-misconfig-highlights-cloud-security-risks/) viewable for more than six years at the game company Ateam. The company found [no evidence of misuse](https://techradar.com/pro/security/this-company-made-a-significant-google-drive-security-error-that-could-put-a-million-users-at-risk).
+
+Nobody had to break in. The links were simply still open.
 
 ## Try it in 2 minutes
 
@@ -46,14 +55,38 @@ If something cannot be read, it is flagged for you to look at. The agent never c
 
 ## Numbers
 
-| | Files scanned | Flagged | Fixed after confirmation | False alarms | Scan time |
-|---|---|---|---|---|---|
-| Real Box account, fake test files | 3 | 2 | 1 | 0 | 1.03 s and 1.16 s (two runs) |
-| Built-in demo, made-up files | 7 | 5 | 1 | 0 | under 0.1 s, no network |
+**Benchmark: 58 labelled, made-up files.** Run it yourself with `python3 benchmark/run.py`.
 
-Measured on December 27, 2026. The real account held a fake password file, a fake passport file and a lunch menu. Both risky files were flagged and the lunch menu was not. Scan time does not include the wait for Claude's explanations. This is a small test, so it shows the loop works, not how accurate the rules are on a large account.
+| | Files | Result |
+|---|---|---|
+| Sensitive and shared | 35 | 26 flagged as risky, 1 sent to a person to check, **8 missed** |
+| Harmless and shared | 17 | 10 left alone, 2 sent to a person to check, **5 false alarms** |
+| Not shared by link | 6 | 6 left alone |
 
-20 automated tests: `python3 -m unittest discover tests`
+This is the first run, with labels written beforehand and no rules changed afterwards. The misses include a password written in a normal sentence, a customer list and a file name in Spanish. The false alarms are file names such as `password-policy.txt` and `river-bank-walk.txt`. I wrote both the rules and the test files, so treat this as a guide, not an independent score.
+
+**Real Box account: 3 fake test files.** Measured on December 27, 2026.
+
+| Files scanned | Flagged | Fixed after confirmation | False alarms | Scan time |
+|---|---|---|---|---|
+| 3 | 2 | 2 | 0 | 1.03 to 1.44 s over 4 scans |
+
+One other scan failed because the Box gateway returned an error (HTTP 500). The page said "Not checked" instead of claiming there was nothing to find, and the next scan worked. Scan time does not include the wait for Claude's explanations.
+
+## Check every claim
+
+| Claim | How to check it |
+|---|---|
+| Benchmark numbers | `python3 benchmark/run.py` (add `--all` to see every file) |
+| All 20 tests pass | `python3 -m unittest discover tests` |
+| The code has no Box key and only sends read requests | [`guard/box.py`](guard/box.py), and the `ReadOnly` test |
+| Claude never gets file contents | `_ask_claude` in [`guard/explain.py`](guard/explain.py) |
+| Claude cannot change a result or call a file safe | `Explain` tests |
+| "Fixed" only appears after Box confirms it, folders above included | `Fix` tests |
+| Unreadable files go to a person | `test_unreadable_goes_to_review` |
+| Matched secrets are never stored | `test_secret_is_never_kept`, `test_state_and_log_survive_restart` |
+| Every action is logged | `python3 app.py log`, or `data/actions.jsonl` after your own scan |
+| It works on a real Box account | [The demo video](https://x.com/theguynextd0r/status/2137136973215072541) |
 
 ## Run it on your own Box
 
@@ -78,8 +111,27 @@ For Claude's explanations, run `claude auth login` inside the Sprite. Your Claud
 - The connector itself has read and upload access to the whole Box account. Read-only is a choice in this code, not a limit on the key.
 - It checks shared links, not people invited to folders.
 - Company-wide links were tested with simulated data only.
-- The rules are simple patterns, mostly in English. They will miss things and sometimes flag harmless files.
+- The rules are simple patterns, mostly in English. They miss things and flag some harmless files, as the benchmark shows.
 - File names of flagged items are sent to Claude to write the explanations.
+
+## Inspiration
+
+Sharing a file with a link takes two seconds. Remembering to close it months later almost never happens. I wanted an agent that remembers for me, without giving it the power to make things worse.
+
+## What I learned
+
+- **A limit can be a feature.** The Box connector does not allow sharing changes, so my plan for one-click fixes was out. Having the person close the link, then checking with Box, turned out to be easier to trust.
+- **Failing honestly matters.** Box returned an error while I was preparing the demo. "Not checked" was the right answer, and "nothing found" would have been a lie.
+- **Three files prove nothing.** My small real test was perfect. The benchmark then found 8 misses and 5 false alarms.
+
+## What's next
+
+- Fix what the benchmark found: passwords inside sentences, customer lists, more languages and fewer false alarms from file names. Then test on new files.
+- Read PDFs, images and Office files.
+- Check people invited to folders, not only links.
+- Close links after confirmation, if the connector allows it one day.
+
+Built with help from Claude.
 
 ## License
 
