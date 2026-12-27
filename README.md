@@ -8,10 +8,12 @@ Built for Fly.io Hack-mas 2026. It runs on a [Fly.io Sprite](https://fly.io/spri
 
 ## Try it in 2 minutes
 
-You need Python 3.9 or newer and nothing else. The demo uses made-up files and never contacts Box.
+**[Open the live demo](https://http--swift-red-phoenix--default--theguy-nextdoor.sprites.app)** and press **Scan my Box**. It uses made-up files, never contacts Box, and runs on its own Sprite with no Box access.
+
+Or run the same demo yourself. You need Python 3.9 or newer and nothing else.
 
 ```bash
-git clone https://github.com/YOUR-GITHUB-NAME/overshare-guard
+git clone https://github.com/theguynextd0r/overshare-guard
 cd overshare-guard
 python3 app.py serve --demo
 ```
@@ -46,9 +48,10 @@ If something cannot be read, it is flagged for you to look at. The agent never c
 
 | | Files scanned | Flagged | Fixed after confirmation | False alarms | Scan time |
 |---|---|---|---|---|---|
-| Built-in demo (made-up files) | 7 | 5 | 1 tried | 0 marked | under 0.1 s, no network |
+| Real Box account, fake test files | 3 | 2 | 1 | 0 | 1.03 s and 1.16 s (two runs) |
+| Built-in demo, made-up files | 7 | 5 | 1 | 0 | under 0.1 s, no network |
 
-Real Box account: to be added after the first live run.
+Measured on December 27, 2026. The real account held a fake password file, a fake passport file and a lunch menu. Both risky files were flagged and the lunch menu was not. Scan time does not include the wait for Claude's explanations. This is a small test, so it shows the loop works, not how accurate the rules are on a large account.
 
 20 automated tests: `python3 -m unittest discover tests`
 
@@ -66,7 +69,7 @@ Keep that Sprite's web address **private**, which is the default. The page lists
 
 Command line: `python3 app.py scan`, `confirm KEY`, `verify KEY`, `false-alarm KEY`, `log`.
 
-For Claude's explanations, run `claude` once inside the Sprite and log in. Your Claude login then lives on the Sprite. The Box key does not.
+For Claude's explanations, run `claude auth login` inside the Sprite. Your Claude login then lives on the Sprite. The Box key does not.
 
 ## Limits
 
