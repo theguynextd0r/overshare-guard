@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overshare Guard</title>
+<style>
+:root{--ink:#1d2321;--soft:#56605b;--card:#fffdf7;--line:#d9d3c3;--red:#b3202c;--green:#14573a;--gold:#f2b632;--page:#f1eee5}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--page);font:17px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:clamp(34px,8vw,64px);line-height:1;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:22px;margin:0}
+p{margin:0}
+header{padding:28px;background:var(--card);border-radius:14px}
+header p{max-width:56ch;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+button,.btn{font:inherit;font-weight:700;padding:10px 18px;border-radius:9px;border:2px solid var(--green);background:var(--green);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+button.quiet{background:transparent;color:var(--green)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#demo a{color:inherit}
+#demo{background:var(--gold);color:#2a1d00;padding:10px 16px;border-radius:9px;margin-bottom:16px;font-weight:700}
+#msg{margin-top:14px;font-weight:700;color:var(--red)!important}
+#nums{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin:18px 0}
+#nums div{background:var(--card);padding:14px 10px;text-align:center;font-size:14px;color:var(--soft)}
+#nums b{display:block;font-size:30px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:14px;padding:20px;margin:14px 0;border-top:8px solid var(--gold)}
+.card.high{border-color:var(--red)}
+.card.done{border-color:var(--green)}
+.top{display:flex;gap:12px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.top h2{overflow-wrap:anywhere}
+.level{font-weight:700;font-size:15px}
+.high .level{color:var(--red)}
+.done .level{color:var(--green)}
+.card ul{margin:10px 0;padding-left:20px;color:var(--soft);font-size:15px}
+.by{font-size:14px;color:var(--soft);margin-top:4px}
+.state{margin-top:12px;font-weight:700}
+#log{list-style:none;margin:0;padding:0;font:14px/1.7 Consolas,Menlo,monospace;overflow-wrap:anywhere}
+.panel{background:var(--card);border-radius:14px;padding:20px;margin-top:22px}
+.panel h2{margin-bottom:10px}
+#trim,#lights{display:none}
+@media(max-width:600px){#nums{grid-template-columns:repeat(2,1fr)}#nums div:last-child{grid-column:1/-1}}
+
+/* The sweater */
+.sweater{--page:#a51c28}
+.sweater body{background-color:#a51c28;background-image:
+ radial-gradient(ellipse 5px 9px at 5px 7px,#c02a37 60%,transparent 62%),
+ radial-gradient(ellipse 5px 9px at 15px 7px,#b32330 60%,transparent 62%);background-size:20px 14px}
+.sweater .card{margin:28px 0}.sweater .panel,.sweater #nums{margin-top:28px}
+.sweater .card.high:not(.done){border-color:#5e0b14}
+.sweater h1{color:var(--red);text-shadow:3px 3px 0 var(--gold)}
+.sweater header,.sweater .card,.sweater .panel{outline:3px dashed #fff6;outline-offset:4px}
+.sweater #trim{display:block;height:84px;margin:0 0 24px;border-block:6px solid #fff}
+.sweater #lights{display:flex;justify-content:space-between;padding:0 6px;margin-bottom:-6px;position:relative}
+#lights i{width:16px;height:22px;border-radius:50% 50% 50% 50%/35% 35% 65% 65%;background:var(--c);animation:blink 1.6s infinite alternate;animation-delay:var(--d)}
+@keyframes blink{to{filter:brightness(1.5) drop-shadow(0 0 7px var(--c))}from{filter:brightness(.7)}}
+@media(prefers-reduced-motion:reduce){#lights i{animation:none}}
+</style>
+</head>
+<body>
+<svg id="trim" width="100%" height="84" aria-hidden="true"><defs><pattern id="knit" width="168" height="72" patternUnits="userSpaceOnUse"></pattern></defs><rect width="100%" height="72" fill="#14573a"/><rect width="100%" height="72" fill="url(#knit)"/></svg>
+<main>
+<div id="demo" hidden>Demo with made-up files, running in your browser. The real agent was built on a Fly.io Sprite with the Box connector: <a href="https://x.com/theguynextd0r/status/2137136973215072541">watch it work on a real Box account</a>.</div>
+<div id="lights" aria-hidden="true"></div>
+<header>
+<h1 id="title"></h1>
+<p>Finds Box files that more people can open than you think. It can look, but it cannot change a single link. Only you can.</p>
+<div class="row"><button id="scan">Scan my Box</button><button id="sweater" class="quiet"></button></div>
+<p id="msg" role="status"></p>
+</header>
+<section id="nums" aria-label="Numbers"></section>
+<section id="list"></section>
+<section class="panel"><h2>Everything that happened</h2><ol id="log"></ol></section>
+</main>
+<script>
+const BASE = {"scan": {"files": 7, "folders": 1, "flagged": 5, "errors": [], "complete": true, "seconds": 0.0, "finished": "2026-12-31T20:25:01+00:00"}, "findings": [{"key": "file-102", "kind": "file", "id": "102", "name": "passport-scan.txt", "level": "high", "exposures": [{"kind": "file", "id": "102", "name": "passport-scan.txt", "access": "open", "password": false, "url": "https://app.box.com/file/102"}], "hits": [{"rule": "name-id", "label": "file name looks like an identity document"}, {"rule": "text-passport", "label": "contains text that looks like a passport number (line 1)"}], "inspected": true, "explanation": "This file can be opened by anyone who has the link. Why it was flagged: file name looks like an identity document; contains text that looks like a passport number (line 1). If those people do not need it, remove the link or limit it to invited people.", "explained_by": "fixed wording"}, {"key": "file-101", "kind": "file", "id": "101", "name": "passwords.txt", "level": "high", "exposures": [{"kind": "file", "id": "101", "name": "passwords.txt", "access": "open", "password": false, "url": "https://app.box.com/file/101"}], "hits": [{"rule": "name-password", "label": "file name mentions passwords or logins"}, {"rule": "text-password", "label": "contains text that looks like a password (line 1)"}], "inspected": true, "explanation": "This file can be opened by anyone who has the link. Why it was flagged: file name mentions passwords or logins; contains text that looks like a password (line 1). If those people do not need it, remove the link or limit it to invited people.", "explained_by": "fixed wording"}, {"key": "file-201", "kind": "file", "id": "201", "name": "payslip-december.txt", "level": "medium", "exposures": [{"kind": "folder", "id": "200", "name": "HR", "access": "company", "password": false, "url": "https://app.box.com/folder/200"}], "hits": [{"rule": "name-pay", "label": "file name looks like pay information"}, {"rule": "text-pay", "label": "contains text that looks like pay information (line 1)"}], "inspected": true, "explanation": "This file can be opened by everyone in your company, because the folder \"HR\" is shared. Why it was flagged: file name looks like pay information; contains text that looks like pay information (line 1). If those people do not need it, remove the link or limit it to invited people.", "explained_by": "fixed wording"}, {"key": "folder-200", "kind": "folder", "id": "200", "name": "HR", "level": "review", "exposures": [{"kind": "folder", "id": "200", "name": "HR", "access": "company", "password": false, "url": "https://app.box.com/folder/200"}], "hits": [], "inspected": false, "explanation": "This folder can be opened by everyone in your company. Everything inside is shared too, including files added later. If those people do not need it, remove the link or limit it to invited people.", "explained_by": "fixed wording"}, {"key": "file-105", "kind": "file", "id": "105", "name": "IMG_2041.jpg", "level": "review", "exposures": [{"kind": "file", "id": "105", "name": "IMG_2041.jpg", "access": "open", "password": false, "url": "https://app.box.com/file/105"}], "hits": [], "inspected": false, "explanation": "This file can be opened by anyone who has the link. Its contents could not be checked, so a person should look at it. If those people do not need it, remove the link or limit it to invited people.", "explained_by": "fixed wording"}]};
+function makeDemo() {
+  const closed = new Set(), log = [];
+  let findings = [], status = {}, scan = null, fixed = 0;
+  const live = f => f.exposures.filter(e => !closed.has(e.kind + e.id));
+  const note = (action, more) => log.unshift({time: new Date().toISOString(), action, ...more});
+  const view = () => ({demo: true, scan, log: log.slice(0, 50),
+    findings: findings.map(f => ({...f, status: status[f.key] || {state: 'open'}})),
+    numbers: {fixed, false_alarms: findings.filter(f => (status[f.key] || {}).state === 'false_alarm').length}});
+  return (action, key) => {
+    if (action === 'state' || action === 'explain') return view();
+    if (action === 'scan') {
+      findings = BASE.findings.map(f => ({...f, exposures: live(f)})).filter(f => f.exposures.length);
+      const kept = {};
+      for (const f of findings) if (['confirmed', 'false_alarm'].includes((status[f.key] || {}).state)) kept[f.key] = status[f.key];
+      status = kept;
+      scan = {...BASE.scan, flagged: findings.length, seconds: 0};
+      note('scan', {files: scan.files, flagged: scan.flagged});
+      return view();
+    }
+    const f = findings.find(x => x.key === key);
+    if (!f) throw Error('No such finding. Run a scan first.');
+    const state = (status[key] || {}).state;
+    if (action === 'simulate') f.exposures.forEach(e => closed.add(e.kind + e.id));
+    if (action === 'confirm' && state !== 'fixed') { status[key] = {state: 'confirmed'}; note('person_confirmed', {name: f.name}); }
+    if (action === 'false_alarm') { status[key] = {state: 'false_alarm'}; note('person_marked_false_alarm', {name: f.name}); }
+    if (action === 'verify') {
+      if (state !== 'confirmed') throw Error('Confirm this finding first.');
+      const open = live(f);
+      if (open.length) {
+        f.exposures = open;
+        status[key] = {state: 'confirmed', message: 'Still shared by link on ' + open.map(e => '"' + e.name + '"').join(', ') + '.'};
+        note('verify_still_shared', {name: f.name});
+      } else {
+        status[key] = {state: 'fixed', message: 'Box confirms the link is closed.'};
+        fixed++;
+        note('verified_fixed', {name: f.name});
+      }
+    }
+    return view();
+  };
+}
+if (typeof window !== 'undefined') {
+  const demo = makeDemo();
+  window.fetch = async (url, o) => {
+    try { const v = demo(url.replace('/api/', ''), o && JSON.parse(o.body).key); return {ok: true, json: async () => v}; }
+    catch (e) { return {ok: false, json: async () => ({error: e.message})}; }
+  };
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+let state=null,on=true;
+try{on=localStorage.sweater!=='off'}catch(e){}
+const WHO={open:'Anyone with the link',company:'Everyone in the company'};
+const LOG={scan:'Scanned Box',person_confirmed:'You confirmed',person_marked_false_alarm:'You marked a false alarm',verified_fixed:'Box says the link is closed',verify_still_shared:'Checked again, still shared',verify_failed:'Could not check again'};
+const LEVEL={high:['High risk','Very naughty'],medium:['Medium risk','Naughty'],review:['Needs your eyes','Suspicious']};
+
+async function call(action,key,busy){
+  const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
+  $('msg').textContent=busy||'';
+  try{
+    const r=await fetch('/api/'+action,{method:'POST',headers:{'X-Overshare-Guard':'1','Content-Type':'application/json'},body:JSON.stringify({key})});
+    const j=await r.json();
+    if(!r.ok)throw Error(j.error);
+    state=j;$('msg').textContent=j.note||'';draw();return true;
+  }catch(e){$('msg').textContent='That did not work: '+e.message;return false}
+  finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+const button=(text,fn,quiet)=>el('button',{textContent:text,onclick:fn,className:quiet?'quiet':''});
+
+function card(f){
+  const s=f.status.state,done=s==='fixed'||s==='false_alarm';
+  const c=el('article',{className:`card ${f.level} ${done?'done':''}`});
+  const label=s==='fixed'?(on?'Back on the nice list':'Fixed'):s==='false_alarm'?'False alarm':LEVEL[f.level][on?1:0];
+  c.append(el('div',{className:'top'},el('h2',{textContent:f.name}),el('span',{className:'level',textContent:label})));
+  const why=el('ul');
+  f.exposures.forEach(e=>why.append(el('li',{textContent:(WHO[e.access]||'Unknown people')+' can open '+(e.id===f.id?'it':`the folder "${e.name}" it is in`)+(e.password?' (needs a password)':'')})));
+  f.hits.forEach(h=>why.append(el('li',{textContent:h.label[0].toUpperCase()+h.label.slice(1)})));
+  if(!f.inspected&&f.kind==='file')why.append(el('li',{textContent:'Contents not checked'}));
+  if(s!=='fixed')c.append(why,el('p',{textContent:f.explanation}),el('p',{className:'by',textContent:'Explained by '+f.explained_by+'. Flagged by fixed rules.'}));
+  if(f.status.message)c.append(el('p',{className:'state',textContent:f.status.message}));
+  const row=el('div',{className:'row'});
+  if(s==='open')row.append(button('Yes, I want this closed',()=>call('confirm',f.key)),button('False alarm',()=>call('false_alarm',f.key),true));
+  if(s==='confirmed'){
+    if(state.demo)row.append(button('Pretend I removed the link in Box',()=>call('simulate',f.key),true));
+    else f.exposures.forEach(e=>row.append(el('a',{className:'btn',href:e.url,target:'_blank',rel:'noopener noreferrer',textContent:`Open "${e.name}" in Box`})));
+    row.append(button('I did it, check again',()=>call('verify',f.key,'Asking Box...')));
+    c.append(el('p',{className:'state',textContent:'Your turn: in Box, click Share and turn off the shared link. Then check again here.'}));
+  }
+  if(row.children.length)c.append(row);
+  return c;
+}
+function draw(){
+  document.documentElement.classList.toggle('sweater',on);
+  $('title').textContent=on?'The Naughty List':'Overshare Guard';
+  $('sweater').textContent=on?'Take the sweater off':'Put the sweater on';
+  if(!state)return;
+  $('demo').hidden=!state.demo;
+  const s=state.scan,n=state.numbers;
+  $('nums').replaceChildren(...[[s?s.files:'-','files scanned'],[s?s.flagged:'-','flagged'],[n.fixed,'fixed after you confirmed'],[n.false_alarms,'false alarms'],[s?s.seconds+'s':'-','scan time']].map(([v,t])=>el('div',{},el('b',{textContent:v}),t)));
+  $('list').replaceChildren();
+  if(s){
+    s.errors.forEach(e=>$('list').append(el('article',{className:'card high'},el('h2',{textContent:'Not checked'}),el('p',{textContent:e}))));
+    state.findings.forEach(f=>$('list').append(card(f)));
+    if(!state.findings.length&&s.complete)$('list').append(el('article',{className:'card done'},el('h2',{textContent:'No red flags found'}),el('p',{textContent:'The rules found nothing to flag. That is not a promise that everything is fine.'})));
+  }
+  $('log').replaceChildren(...(state.log.length?state.log.map(r=>el('li',{textContent:new Date(r.time).toLocaleTimeString()+'  '+(LOG[r.action]||r.action)+(r.name?': '+r.name:'')+(r.action==='scan'?`: ${r.files} files, ${r.flagged} flagged`:'')})):[el('li',{textContent:'Nothing yet.'})]));
+}
+$('scan').onclick=async()=>{if(await call('scan',undefined,'Checking who can open your files...'))await call('explain',undefined,state.demo?'':'Findings are ready. Writing the explanations...')};
+$('sweater').onclick=()=>{on=!on;try{localStorage.sweater=on?'on':'off'}catch(e){}draw()};
+// Knit an original pattern: trees and padlocks, one stitch per rectangle.
+const art=["...........................X","......X..............XXX...",".....XXX............X...X..","....XXXXX...........X...X..",".....XXX...........XXXXXXX.","....XXXXX..........XXX.XXX.","...XXXXXXX.........XXX.XXX.","....XXXXX..........XXXXXXX.","...XXXXXXX.........XXXXXXX.","..XXXXXXXXX................","......G....................","X.....G......X............."];
+art.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='.')return;const q=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ for(const[k,v]of Object.entries({x:x*6,y:y*6,width:5.4,height:5.4,rx:1.5,fill:ch==='G'?'#f2b632':x>15&&x<27?'#f2b632':'#fff'}))q.setAttribute(k,v);$('knit').append(q)}));
+for(let i=0;i<14;i++){const b=el('i');b.style.setProperty('--c',['#f2b632','#3fbf7f','#fff3d6','#58a6e8'][i%4]);b.style.setProperty('--d',-(i%4)*.4+'s');$('lights').append(b)}
+draw();
+fetch('/api/state').then(r=>r.json()).then(j=>{state=j;draw()}).catch(()=>{$('msg').textContent='Cannot reach the agent.'});
+</script>
+</body>
+</html>

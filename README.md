@@ -2,7 +2,7 @@
 
 A personal agent that finds Box files shared with too many people, explains the risk in plain English, and checks with Box that the link is really closed after you close it.
 
-**[Watch the 1-minute demo](https://x.com/theguynextd0r/status/2137136973215072541)** | **[Try it live](https://http--swift-red-phoenix--default--theguy-nextdoor.sprites.app)** (made-up files, click anything)
+**[Watch the 1-minute demo](https://x.com/theguynextd0r/status/2137136973215072541)** | **[Try it live](https://theguynextd0r.github.io/overshare-guard/)** (made-up files, click anything)
 
 Built for Fly.io Hack-mas 2026, on a [Fly.io Sprite](https://fly.io/sprites) with the **Box connector**, and entered for the Box partner prize.
 
@@ -17,7 +17,9 @@ Nobody had to break in. The links were simply still open.
 
 ## Try it in 2 minutes
 
-**[Open the live demo](https://http--swift-red-phoenix--default--theguy-nextdoor.sprites.app)** and press **Scan my Box**. It uses made-up files, never contacts Box, and runs on its own Sprite with no Box access.
+**[Open the live demo](https://theguynextd0r.github.io/overshare-guard/)** and press **Scan my Box**. It uses made-up files, never contacts Box, and runs entirely in your browser.
+
+This page shows what the agent's own rules found in a made-up account. The real agent was built on a Fly.io Sprite with the Box connector, as the [video](https://x.com/theguynextd0r/status/2137136973215072541) shows. The first demo also ran on a Sprite, until my free trial credit ran out.
 
 Or run the same demo yourself. You need Python 3.9 or newer and nothing else.
 
